@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calcolatore Potenza Cella Frigorifera</title>
+    <style>
+        body { font-family: sans-serif; line-height: 1.6; margin: 20px; background-color: #f4f7f6; color: #333; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1, h2 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .input-group { display: flex; flex-direction: column; }
+        label { font-weight: bold; font-size: 0.9em; margin-bottom: 5px; }
+        input, select { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        button { background: #3498db; color: white; padding: 15px; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 1.1em; margin-top: 20px; }
+        button:hover { background: #2980b9; }
+        #results { margin-top: 30px; padding: 20px; background: #e8f4fd; border-radius: 8px; display: none; }
+        .result-item { display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px dashed #bdc3c7; }
+        .total { font-size: 1.3em; font-weight: bold; color: #e74c3c; border-top: 2px solid #e74c3c; padding-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Dimensionamento Cella Frigorifera</h1>
+
+    <h2>1. Trasmissione (Pareti, Pavimento, Soffitto)</h2>
+    <div class="grid">
+        <div class="input-group">
+            <label>Sup. Totale Esposta (m²)</label>
+            <input type="number" id="area" value="50">
+        </div>
+        <div class="input-group">
+            <label>U-Value (W/m²K)</label>
+            <input type="number" id="uvalue" step="0.01" value="0.25">
+        </div>
+        <div class="input-group">
+            <label>Temp. Esterna (°C)</label>
+            <input type="number" id="tExt" value="30">
+        </div>
+        <div class="input-group">
+            <label>Temp. Cella (°C)</label>
+            <input type="number" id="tInt" value="2">
+        </div>
+    </div>
+
+    <h2>2. Ventilazione (Ricambi Aria)</h2>
+    <div class="grid">
+        <div class="input-group">
+            <label>Volume Cella (m³)</label>
+            <input type="number" id="volume" value="40">
+        </div>
+        <div class="input-group">
+            <label>Ricambi/24h (n°)</label>
+            <input type="number" id="airChanges" value="5">
+        </div>
+        <div class="input-group">
+            <label>Umidità Esterna (%)</label>
+            <input type="number" id="rhExt" value="60">
+        </div>
+    </div>
+
+    <h2>3. Carico Prodotto</h2>
+    <div class="grid">
+        <div class="input-group">
+            <label>Massa Prodotto (kg)</label>
+            <input type="number" id="mass" value="500">
+        </div>
+        <div class="input-group">
+            <label>Temp. Iniziale (°C)</label>
+            <input type="number" id="tProdInit" value="20">
+        </div>
+        <div class="input-group">
+            <label>Tempo Raffredd. (h)</label>
+            <input type="number" id="coolTime" value="18">
+        </div>
+        <div class="input-group">
+            <label>Calore Specifico (kJ/kg·K)</label>
+            <input type="number" id="cp" step="0.1" value="3.5">
+        </div>
+    </div>
+
+    <h2>4. Carichi Interni (Persone & Apparecchi)</h2>
+    <div class="grid">
+        <div class="input-group">
+            <label>N° Persone</label>
+            <input type="number" id="people" value="1">
+        </div>
+        <div class="input-group">
+            <label>Tipo Lavoro</label>
+            <select id="workType">
+                <option value="210">Leggero (210W)</option>
+                <option value="270" selected>Medio (270W)</option>
+                <option value="380">Pesante (380W)</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label>Illuminazione (W)</label>
+            <input type="number" id="lights" value="100">
+        </div>
+        <div class="input-group">
+            <label>Ventilatori Evap. (W)</label>
+            <input type="number" id="fans" value="150">
+        </div>
+    </div>
+
+    <button onclick="calculatePower()">Calcola Potenza Necessaria</button>
+
+    <div id="results">
+        <h2>Risultati Analisi</h2>
+        <div class="result-item"><span>Carico Trasmissione:</span> <span id="resTrans">0</span> W</div>
+        <div class="result-item"><span>Carico Ventilazione:</span> <span id="resVent">0</span> W</div>
+        <div class="result-item"><span>Carico Prodotto:</span> <span id="resProd">0</span> W</div>
+        <div class="result-item"><span>Carico Interno:</span> <span id="resAux">0</span> W</div>
+        <div class="result-item total"><span>Potenza Totale (incl. 10% sicurezza):</span> <span id="resTotal">0</span> W</div>
+    </div>
+</div>
+
+<script>
+function calculatePower() {
+    // 1. TRASMISSIONE
+    const area = parseFloat(document.getElementById('area').value);
+    const u = parseFloat(document.getElementById('uvalue').value);
+    const tExt = parseFloat(document.getElementById('tExt').value);
+    const tInt = parseFloat(document.getElementById('tInt').value);
+    const qTrans = area * u * (tExt - tInt);
+
+    // 2. VENTILAZIONE (Approssimazione Entalpica Semplificata)
+    const vol = parseFloat(document.getElementById('volume').value);
+    const n = parseFloat(document.getElementById('airChanges').value);
+    // Differenza entalpia stimata (kJ/m3) basata su T e RH medie
+    // Formula semplificata: rho * DeltaH / 86400 (per passare a Watt medi su 24h)
+    const qVent = (vol * n * 2.5 * (tExt - tInt)) / 24; // Stima cautelativa
+
+    // 3. PRODOTTO
+    const mass = parseFloat(document.getElementById('mass').value);
+    const cp = parseFloat(document.getElementById('cp').value);
+    const tIn = parseFloat(document.getElementById('tProdInit').value);
+    const hours = parseFloat(document.getElementById('coolTime').value);
+    const qProd = (mass * cp * (tIn - tInt)) / (hours * 3.6); // 3.6 serve per convertire kJ/h in Watt
+
+    // 4. CARICHI INTERNI
+    const p = parseFloat(document.getElementById('people').value);
+    const w = parseFloat(document.getElementById('workType').value);
+    const l = parseFloat(document.getElementById('lights').value);
+    const f = parseFloat(document.getElementById('fans').value);
+    const qAux = (p * w) + l + f;
+
+    // TOTALE
+    const subTotal = qTrans + qVent + qProd + qAux;
+    const total = subTotal * 1.1; // Fattore sicurezza 10%
+
+    // Mostra Risultati
+    document.getElementById('resTrans').innerText = Math.round(qTrans);
+    document.getElementById('resVent').innerText = Math.round(qVent);
+    document.getElementById('resProd').innerText = Math.round(qProd);
+    document.getElementById('resAux').innerText = Math.round(qAux);
+    document.getElementById('resTotal').innerText = Math.round(total);
+    document.getElementById('results').style.display = 'block';
+}
+</script>
+
+</body>
+</html>
